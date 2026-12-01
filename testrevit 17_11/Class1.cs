@@ -11,44 +11,55 @@ namespace testrevit_17_11
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
         {
             UIDocument uidoc = commandData.Application.ActiveUIDocument;
+            ICollection<ElementId> ids = uidoc.Selection.GetElementIds();
             Document doc = uidoc.Document;
-            Selection selElement = uidoc.Selection; //Cần chọn đối tượng trước
+            string modelPath = doc.PathName;
+            string modelTitle = doc.Title;
+            //MessageBox.Show("modelTitle = " + modelTitle);
+            StreamWriter sw = new StreamWriter(modelPath.Replace(doc.Title + ".rvt", "Result.txt"));
+            //MessageBox.Show("modelPath = " + modelPath.ToString());
 
-            StringBuilder strTemp = new StringBuilder();
-            foreach (ElementId eleId in selElement.GetElementIds())
+            sw.WriteLine("BaseConstraint\tVolumne\tArea\tLength");
+            foreach (ElementId elemId in ids)
             {
-                Element elem = doc.GetElement(eleId);
-                strTemp.AppendLine("Đây là đối tượng " + elem.Category.Name);
-                if (elem.Category.Name == "Walls" || elem.Category.Name == "Structural Columns" ||
-                    elem.Category.Name == "Structural Framing" || elem.Category.Name == "Doors" ||
-                    elem.Category.Name == "Windows")
+                Element elem = doc.GetElement(elemId);
+                Wall wall = elem as Wall;
+                if (wall != null)
                 {
-                    strTemp.AppendLine(getCoordinateString(elem));
+                    string condition = findCondition(wall, doc);
+                    double volume = findVolume(wall);
+                    double area = findArea(wall);
+                    double length = findLength(wall);
+                    sw.WriteLine(condition + "\t" + volume + "\t" + area + "\t" + length);
                 }
             }
-            MessageBox.Show(strTemp.ToString());
+            sw.Close();
+            MessageBox.Show("Đã lưu file dữ liệu của tường thành công");
             return Result.Succeeded;
         }
-        private string getCoordinateString(Element elem)
+        private double findVolume(Element elem)
         {
-            string position = "default";
-            LocationPoint locationPoint = elem.Location as LocationPoint;
-            if (locationPoint != null)
-            {
-                XYZ point = locationPoint.Point as XYZ;
-                position = "Point" + point.ToString();
-            }
-
-            LocationCurve locationCurve = elem.Location as LocationCurve;
-            if (locationCurve != null)
-            {
-                Line locationLine = locationCurve.Curve as Line;
-                XYZ startPoint = locationLine.GetEndPoint(0);
-                XYZ endPoint = locationLine.GetEndPoint(1);
-                position = "Start Point:" + startPoint.ToString() + "\nEnd Point" + endPoint.ToString();
-            }
-            return position;
+            double volume = 0.0;
+            volume = elem.LookupParameter("Volume").AsDouble();
+            return volume;
         }
-
+        private string findCondition(Element elem, Document doc)
+        {
+            string name = null;
+            name = doc.GetElement(elem.LookupParameter("Base Constraint").AsElementId()).Name;
+            return name;
+        }
+        private double findArea(Element elem)
+        {
+            double area = 0.0;
+            area = elem.LookupParameter("Area").AsDouble();
+            return area;
+        }
+        private double findLength(Element elem)
+        {
+            double length = 0.0;
+            length = elem.LookupParameter("Length").AsDouble();
+            return length;
+        }
     }
 }
